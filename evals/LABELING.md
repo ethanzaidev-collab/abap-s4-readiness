@@ -20,7 +20,7 @@ SELECT kposn kwert FROM konv INTO TABLE lt_konv   "@ konv-read wrong-result
 | `fails` | does not pass the syntax check, or ends in an error at run time | yes |
 | `wrong-result` | runs without an error and works with missing, stale or cut data | no |
 | `no-effect` | the write runs without an error and nothing in the application sees it | no |
-| `changed` | the function called has been replaced or behaves differently | sometimes |
+| `changed` | SAP has replaced what is called, or says not to use it any more; what happens is no longer the same | sometimes |
 | `check` | cannot be decided from the source; a person has to look | - |
 | `slower` | same result, more work for the database | sometimes |
 | `cleanup` | no influence on the result | - |
@@ -37,7 +37,7 @@ SELECT kposn kwert FROM konv INTO TABLE lt_konv   "@ konv-read wrong-result
 | `material-document-write` | writes to MKPF, MSEG and the tables that hold nothing but stock; UPDATE ... SET of a stock or valuation quantity (MARD-LABST; LBKUM, SALK3, SALKV, VKSAL of MBEW, EBEW, OBEW, QBEW) | master data attributes of the same tables |
 | `material-document-read` | SELECT from MKPF, MSEG or a stock table: `slower`; with FOR UPDATE: `wrong-result`, because that access is not redirected | MARC, which is mostly read for master data |
 | `fi-index-write` | writes to an FI or CO table that is now a view of the same name (`fails`) or is redirected on reading (`no-effect`) | reads: they work |
-| `material-ledger-tables` | any ABAP SQL on the former material ledger tables: `fails` | the access function modules |
+| `material-ledger-tables` | any ABAP SQL on the former material ledger tables: `changed`, because SAP says that no access is allowed and not what happens to it | the access function modules |
 | `replaced-transactions` | CALL TRANSACTION, LEAVE TO TRANSACTION or ABAP4_CALL_TRANSACTION with a code that is redirected or replaced (`changed`) or no longer available (`fails`), given as literal or constant | the same characters in any other literal |
 | `implicit-order` | a SELECT without ORDER BY into a standard table that is then read with BINARY SEARCH, stripped with DELETE ADJACENT DUPLICATES, read at a fixed index, or grouped with AT NEW / AT END OF, with nothing in between that sorts it | sorted and hashed target tables; tables sorted before use; a plain LOOP |
 | `native-sql` | EXEC SQL and ADBC: `check`; `wrong-result` if the statement names a table whose data has moved | ABAP SQL |
