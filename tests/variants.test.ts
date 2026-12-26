@@ -103,6 +103,10 @@ describe("nothing is patched that comes from a macro", () => {
     expect([f[0]!.fix, f[0]!.noFix?.length ?? 0]).toEqual([undefined, expect.any(Number)]);
     expect(f[0]!.noFix).toBeTruthy();
   });
+  test("a SELECT from a macro whose result is searched outside of it", async () => {
+    const r = await check("REPORT z.\nDEFINE m.\n  SELECT vbeln, posnr FROM vbap INTO TABLE @DATA(lt).\nEND-OF-DEFINITION.\nm.\nREAD TABLE lt INTO ls WITH KEY vbeln = '1' BINARY SEARCH.");
+    expect(r.findings.map((f) => [f.rule, f.noFix])).toEqual([["implicit-order", "The statement comes from a macro. Change the macro."]]);
+  });
 });
 
 describe("close, but not meant", () => {
@@ -187,7 +191,7 @@ describe("a longer way round", () => {
   });
   test("a function module takes the types of its parameters from the XML of the group", async () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>\n<abapGit version="v1.0.0" serializer="LCL_OBJECT_FUGR" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><AREAT>x</AREAT><INCLUDES><SOBJ_NAME>LZFGTOP</SOBJ_NAME><SOBJ_NAME>SAPLZFG</SOBJ_NAME></INCLUDES><FUNCTIONS><item><FUNCNAME>Z_STATUS</FUNCNAME>
-      <IMPORT><RSIMP><PARAMETER>IV</PARAMETER><TYP>VBELN_VL</TYP></RSIMP></IMPORT><TABLES><RSTBL><PARAMETER>T_BILL</PARAMETER><DBSTRUCT>VBRK</DBSTRUCT></RSTBL></TABLES></item></FUNCTIONS></asx:values></asx:abap></abapGit>`;
+      <IMPORT><RSIMP><PARAMETER>IV</PARAMETER><TYP>VBELN_VL</TYP></RSIMP></IMPORT><TABLES><RSTBL><PARAMETER>T_BILL</PARAMETER><DBSTRUCT>VBRK</DBSTRUCT></RSTBL><RSTBL><PARAMETER>KONV</PARAMETER><DBSTRUCT>KONV</DBSTRUCT></RSTBL></TABLES></item></FUNCTIONS></asx:values></asx:abap></abapGit>`;
     const run = async (code: string): Promise<(string | undefined)[]> => {
       const r = analyse(await parse([
         { name: "zfg.fugr.xml", text: xml },
@@ -201,8 +205,9 @@ describe("a longer way round", () => {
     expect((await run("SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = t_bill-vbeln."))[0]).toContain("VBRK");
     expect((await run("SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = other."))[0]).toContain("does not say whether");
     expect((await run("DATA iv TYPE vbeln_vf. SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = iv."))[0]).toContain("VBRK");
-    // A table without a type of its own, as DDIC knows it, still hides the database table of that name.
-    expect(await run("MODIFY t_bill FROM ls. DATA konv TYPE TABLE OF zown WITH HEADER LINE. MODIFY konv FROM ls.")).toEqual([]);
+    // The parameter KONV is an internal table and hides the database table of that name.
+    expect(await run("MODIFY konv FROM ls.")).toEqual([]);
+    expect(await run("SELECT vbeln FROM vbrk INTO TABLE t_bill. CLEAR t_bill. READ TABLE t_bill INDEX 1.")).toHaveLength(1);
   });
   test("what an interface declares is not global, and what a class declares does not reach the next one", async () => {
     const at = async (first: string): Promise<number> =>

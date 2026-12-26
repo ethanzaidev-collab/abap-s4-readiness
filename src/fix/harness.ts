@@ -45,14 +45,14 @@ export function loadWorld(folder: string): World {
   };
 }
 
-interface Outcome {
+export interface Outcome {
   code: number | null;
   output: string;
   timedOut: boolean;
 }
 
 /** Without the environment of the caller, so that no key or token can be read by the code under test. */
-function run(args: string[], cwd: string): Promise<Outcome> {
+function run(args: string[], cwd: string, limitMs = LIMIT_MS): Promise<Outcome> {
   return new Promise((done, reject) => {
     const child = spawn(process.execPath, args, { cwd, env: { PATH: process.env["PATH"] ?? "" }, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
@@ -60,7 +60,7 @@ function run(args: string[], cwd: string): Promise<Outcome> {
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGKILL");
-    }, LIMIT_MS);
+    }, limitMs);
     const take = (chunk: Buffer): void => {
       if (output.length < 5_000_000) output += chunk.toString("utf8");
     };
@@ -87,7 +87,7 @@ function refuse(files: readonly SourceFile[]): string | undefined {
   return undefined;
 }
 
-export async function runUnitTests(files: readonly SourceFile[], world: World): Promise<TestRun> {
+export async function runUnitTests(files: readonly SourceFile[], world: World, limitMs = LIMIT_MS): Promise<TestRun> {
   const stop = (problem: string): TestRun => ({ complete: false, passed: [], failed: [], problem });
   const refused = refuse(files);
   if (refused !== undefined) return stop(refused);
@@ -133,8 +133,8 @@ export async function runUnitTests(files: readonly SourceFile[], world: World): 
     const marker = randomUUID();
     writeFileSync(main, withMarker(index, marker));
     const reads = [join(ROOT, "node_modules"), folder].map((p) => `--allow-fs-read=${p}/`);
-    const ran = await run(["--permission", ...reads, "--no-warnings", "output/index.mjs", "--keep-going"], folder);
-    if (ran.timedOut) return stop(`The tests did not end within ${LIMIT_MS / 1000} seconds.`);
+    const ran = await run(["--permission", ...reads, "--no-warnings", "output/index.mjs", "--keep-going"], folder, limitMs);
+    if (ran.timedOut) return stop(`The tests did not end within ${limitMs / 1000} seconds.`);
     return readResults(ran, expected, marker);
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -165,7 +165,8 @@ function withMarker(index: string, marker: string): string {
   return report + index.replaceAll("console.log(", "report(");
 }
 
-function readResults(ran: Outcome, expected: string[], marker: string): TestRun {
+/** Exported for the tests only. */
+export function readResults(ran: Outcome, expected: string[], marker: string): TestRun {
   const started = new Set<string>();
   const messages = new Map<string, string>();
   let current = "";

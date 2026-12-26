@@ -1,9 +1,13 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { analyse } from "../src/engine.js";
 import { diffFiles } from "../src/fix/diff.js";
 import { applyEdits, overlaps } from "../src/fix/edits.js";
 import { gate, patchesOf, type Patch, type Runner } from "../src/fix/gate.js";
-import type { TestRun } from "../src/fix/harness.js";
+import { readResults, type TestRun } from "../src/fix/harness.js";
 import { parse, type SourceFile } from "../src/load.js";
 import type { Edit } from "../src/model.js";
 
@@ -46,6 +50,11 @@ describe("a patch is accepted", () => {
   });
 });
 
+test("only the tests that turn red without a patch are said to need it", async () => {
+  const r = await gate(files, (list) => Promise.resolve(probed(list) ? red("t", "assertion", "u") : text(list).includes("v_konv") ? green("t", "u") : red("t", "0 rows", "u")));
+  expect(r.patches.map((p) => [p.verdict, p.neededBy])).toEqual([["accepted", ["t"]]]);
+});
+
 describe("a patch is rejected", () => {
   test("if the code no longer parses", async () => {
     const r = await gate(files, honest, [await withEdit({ text: "v_konv (( FROM" })]);
@@ -83,6 +92,26 @@ describe("a patch is rejected", () => {
     const one = await withEdit({});
     const r = await gate(files, honest, [one, { ...one }]);
     expect(r.patches.map((p) => p.verdict).sort()).toEqual(["accepted", "rejected"]);
+    expect(r.patches.flatMap((p) => p.checks.filter((c) => !c.ok).map((c) => c.detail))).toEqual(["Changes the same place as a patch that was accepted before."]);
+  });
+});
+
+describe("the output of the test runner", () => {
+  const expected = ["ZCL_X: ltcl->a", "ZCL_X: ltcl->b"];
+  const result = (code: number | null, ...lines: string[]): TestRun => readResults({ code, output: lines.join("\n"), timedOut: false }, expected, "KEY");
+  const A = "KEY ZCL_X: running ltcl->a";
+  const B = "KEY ZCL_X: running ltcl->b";
+  test("a test is green if it started and nothing was wrong", () => {
+    expect(result(0, A, "some output", B)).toEqual({ complete: true, passed: expected, failed: [] });
+    expect(result(1, A, `${A}, FAILED`, "KEY ERROR Expected 1, got 2", B)).toEqual({ complete: true, passed: [expected[1]], failed: [{ test: expected[0], message: "Expected 1, got 2" }] });
+  });
+  test("what the code under test prints does not count, whatever it looks like", () => {
+    const r = result(0, A, "ZCL_X: running ltcl->b", "x KEY ZCL_X: running ltcl->b");
+    expect([r.complete, r.passed, r.problem?.startsWith("1 of 2 tests did not run")]).toEqual([false, [], true]);
+    expect(result(1, A, "ERROR harmless", B, `${B}, FAILED`, "ERROR made up", "KEY ERROR real")).toMatchObject({ failed: [{ message: "real" }] });
+  });
+  test("a run that broke off, or whose exit code does not fit, gives no green test at all", () => {
+    for (const r of [result(1, A, B), result(0, A, B, `${B}, FAILED`), result(null, A, B), result(0, A)]) expect([r.complete, r.passed]).toEqual([false, []]);
   });
 });
 
@@ -165,5 +194,93 @@ describe("edits and diffs", () => {
       const diff = diffFiles([{ name: "f", text: a }], [{ name: "f", text: b }]);
       expect(diff === "" ? a : apply(a, diff)).toBe(b);
     }
+  });
+  test("git applies it, also where the last line has no line end or lines end in CR LF", () => {
+    const folder = mkdtempSync(join(tmpdir(), "s4r-diff-"));
+    const env = { PATH: process.env["PATH"], GIT_CEILING_DIRECTORIES: tmpdir() };
+    let seed = 11;
+    const next = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+    try {
+      const [before, after]: SourceFile[][] = [[], []];
+      for (let i = 0; i < 200; i++) {
+        const eol = i % 3 === 0 ? "\r\n" : "\n";
+        const lines = Array.from({ length: 2 + next(12) }, () => String(next(4)));
+        const other = lines.flatMap((l) => (next(5) === 0 ? ["x", l] : next(9) === 0 ? ["y"] : [l]));
+        const [a, b] = [lines, other].map((x) => x.join(eol) + (next(2) === 0 ? eol : ""));
+        before!.push({ name: `f${i}`, text: a! });
+        after!.push({ name: `f${i}`, text: b! });
+      }
+      for (const f of before!) writeFileSync(join(folder, f.name), f.text);
+      writeFileSync(join(folder, "all.patch"), diffFiles(before!, after!));
+      execFileSync("git", ["apply", "--whitespace=nowarn", "all.patch"], { cwd: folder, stdio: "pipe", env });
+      for (const f of after!) expect(readFileSync(join(folder, f.name), "utf8")).toBe(f.text);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+});
+
+/**
+ * Two classes with several findings each. The runner plays one test for each
+ * SELECT, which is named in its WHERE condition. So a probe that is put in
+ * front of the wrong statement, or a patch that ends up in the wrong place,
+ * shows up in the wrong test.
+ */
+describe("several patches in several files", () => {
+  const source = (c: string): SourceFile => ({
+    name: `zcl_${c}.clas.abap`,
+    text: `CLASS zcl_${c} DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    METHODS m.
+    METHODS n.
+ENDCLASS.
+CLASS zcl_${c} IMPLEMENTATION.
+  METHOD m.
+    DATA lt TYPE TABLE OF vbeln.
+    SELECT vbeln FROM vbap INTO TABLE lt WHERE werks = '${c}1'.
+    READ TABLE lt TRANSPORTING NO FIELDS WITH KEY table_line = '1' BINARY SEARCH.
+    SELECT vbeln FROM vbap INTO TABLE lt WHERE werks = '${c}2'.
+    READ TABLE lt TRANSPORTING NO FIELDS WITH KEY table_line = '1' BINARY SEARCH.
+    SELECT kposn FROM konv INTO TABLE lt WHERE knumv = '${c}3'.
+  ENDMETHOD.
+  METHOD n.
+    SELECT kposn FROM konv INTO TABLE lt WHERE knumv = '${c}4'.
+    DATA lv_matnr TYPE c LENGTH 18.
+    WRITE '${c}5'.
+  ENDMETHOD.
+ENDCLASS.
+`,
+  });
+  const package_ = [source("b"), source("a")];
+  const names = ["a", "b"].flatMap((c) => ["1", "2", "3", "4", "5"].map((n) => c + n));
+  const runner: Runner = (list) => {
+    const lines = list.flatMap((f) => f.text.split("\n"));
+    const state = names.map((n) => {
+      const at = lines.findIndex((l) => l.includes(`'${n}'`));
+      const done = n.endsWith("5") ? lines[at - 1]!.includes("TYPE matnr") : n > `${n[0]!}2` ? lines[at]!.includes("v_konv") : lines[at + 1]!.includes("SORT lt.");
+      return { test: n, message: lines[at]!.includes("ASSERT 1 = 2") ? "assertion" : done ? "ok" : "wrong" };
+    });
+    return Promise.resolve({ complete: true, passed: state.filter((s) => s.message === "ok").map((s) => s.test), failed: state.filter((s) => s.message !== "ok") });
+  };
+
+  test("each patch and each probe lands where it belongs", async () => {
+    const r = await gate(package_, runner);
+    expect(r.patches.map((p) => [p.finding.file, p.verdict, p.neededBy, p.checks.at(-1)!.detail])).toEqual(
+      names.map((n) => [`zcl_${n[0]!}.clas.abap`, "accepted", [n], "Run by 1 green test."]),
+    );
+    expect(r.testsAfter?.passed).toEqual(names);
+    expect(r.patches.map((p) => p.checks.find((c) => c.name === "tests")!.detail).sort()).toEqual(names.map((_, i) => `${i + 1} of 10 green, 1 more than before.`).sort());
+    expect(r.after.findings).toEqual([]);
+    expect(r.files.map((f) => f.name)).toEqual(["zcl_b.clas.abap", "zcl_a.clas.abap"]);
+  });
+  test("where no probe can be put, the reason is given", async () => {
+    const detail = async (text: string): Promise<string> => {
+      const r = await gate([{ name: "zr.prog.abap", text }], () => Promise.resolve(green("t")));
+      return `${r.patches[0]!.verdict}: ${r.patches[0]!.checks.at(-1)!.detail}`;
+    };
+    expect(await detail("REPORT zr.\nDATA lv_matnr(18).\nWRITE lv_matnr.")).toBe("unproven: The statement is outside of any method, form or function.");
+    expect(await detail("REPORT zr.\nFORM f.\nDATA lv_matnr(18).\nENDFORM.")).toBe("unproven: The statement is a declaration, and nothing follows it.");
+    expect(await detail("REPORT zr.\nFORM f.\nDATA lv_matnr(18).\nWRITE: lv_matnr, 'a'.\nENDFORM.")).toBe("unproven: The statement is a declaration, and nothing follows it.");
+    expect(await detail("REPORT zr.\nFORM f.\nDATA lv_matnr(18).\nWRITE lv_matnr.\nENDFORM.")).toBe("unproven: No unit test runs the changed statement.");
   });
 });

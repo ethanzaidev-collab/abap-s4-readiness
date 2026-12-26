@@ -121,21 +121,22 @@ describe("wrong patches do not get through the real gate", () => {
 });
 
 describe("code under test is kept in", () => {
-  const run = (method: string, more = ""): Promise<TestRun> => {
+  const run = (method: string, limitMs?: number): Promise<TestRun> => {
     const world: World = { ...ecc, files: [] };
     return runUnitTests(
       [
-        { name: "zcl_x.clas.abap", text: `CLASS zcl_x DEFINITION PUBLIC.\n PUBLIC SECTION.\n  METHODS m.\nENDCLASS.\nCLASS zcl_x IMPLEMENTATION.\n METHOD m.\n${method}\n ENDMETHOD.\nENDCLASS.\n${more}` },
+        { name: "zcl_x.clas.abap", text: `CLASS zcl_x DEFINITION PUBLIC.\n PUBLIC SECTION.\n  METHODS m.\nENDCLASS.\nCLASS zcl_x IMPLEMENTATION.\n METHOD m.\n${method}\n ENDMETHOD.\nENDCLASS.\n` },
         { name: "zcl_x.clas.testclasses.abap", text: "CLASS ltcl DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.\n PRIVATE SECTION.\n  METHODS t FOR TESTING.\nENDCLASS.\nCLASS ltcl IMPLEMENTATION.\n METHOD t.\n  DATA o TYPE REF TO zcl_x.\n  CREATE OBJECT o.\n  o->m( ).\n ENDMETHOD.\nENDCLASS.\n" },
       ],
       world,
+      limitMs,
     );
   };
   test("it runs at all", async () => {
     expect(await run("  WRITE 'x'.")).toEqual({ complete: true, passed: ["ZCL_X: ltcl->t"], failed: [] });
   });
   test("JavaScript inside of ABAP is not executed", async () => {
-    expect((await run("  WRITE '@KERNEL process.exit(0);'.")).problem).toContain("@KERNEL");
+    expect((await run("  WRITE '@KERNEL process.exit(0);'.")).problem).toContain("which would run JavaScript");
     // Put together from two literals, it passes the first look and is stopped by the translator or does nothing.
     const split = await run("  WRITE '@KER' & 'NEL throw new Error(1);'.");
     expect(split.failed).toEqual([]);
@@ -151,6 +152,10 @@ describe("code under test is kept in", () => {
   test("ending the program early is not a pass", async () => {
     const r = await run("  LEAVE PROGRAM.");
     expect(r.passed.length === 0 || !r.complete).toBe(true);
+  });
+  test("an endless loop is stopped", async () => {
+    const r = await run("  WHILE 1 = 1.\n  ENDWHILE.", 3000);
+    expect(r).toEqual({ complete: false, passed: [], failed: [], problem: "The tests did not end within 3 seconds." });
   });
   test("files outside cannot be written, and the environment is empty", async () => {
     const secret: World = { ...ecc, files: [], setup: `import { writeFileSync, readFileSync } from "node:fs";\nexport async function setup() {

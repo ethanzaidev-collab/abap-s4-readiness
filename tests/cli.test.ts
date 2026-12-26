@@ -47,6 +47,16 @@ describe("s4r check", () => {
     const r = await run("check", src, "--baseline", base);
     expect([r.code, r.out.includes("1 finding that is not in the baseline"), r.out.includes("zc.prog.abap"), r.out.includes("za.prog.abap")]).toEqual([1, true, true, false]);
   });
+  test("a file that is not a baseline is refused, instead of hiding or showing everything", async () => {
+    put("src/za.prog.abap", "REPORT za.");
+    for (const text of ["", "[]", "null", '{"version":2,"findings":[]}', '{"version":1}', '{"version":1,"findings":{}}', '{"version":1,"findings":[{}]}']) {
+      put("base.json", text);
+      const r = await run("check", join(folder, "src"), "--baseline", join(folder, "base.json"));
+      expect([text, r.code, r.err.includes("base.json")]).toEqual([text, 2, true]);
+    }
+    put("base.json", '{"version":1,"findings":[]}');
+    expect((await run("check", join(folder, "src"), "--baseline", join(folder, "base.json"))).code).toBe(0);
+  });
   test("writes the reports it is asked for", async () => {
     put("src/za.prog.abap", KONV);
     const files = ["html", "json", "sarif"].map((x) => join(folder, "out", `r.${x}`));

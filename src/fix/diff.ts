@@ -1,5 +1,6 @@
 import type { SourceFile } from "../load.js";
 
+/** Lines keep their line end, because the last line of a file may have none. */
 type Op = { kind: " " | "-" | "+"; line: string };
 
 /** Shortest edit script between two lists of lines (Myers). */
@@ -44,7 +45,7 @@ const CONTEXT = 3;
 /** A patch that `git apply` accepts, or an empty string if nothing differs. */
 export function unifiedDiff(name: string, before: string, after: string): string {
   if (before === after) return "";
-  const lines = (s: string): string[] => (s.endsWith("\n") ? s.slice(0, -1) : s).split("\n");
+  const lines = (s: string): string[] => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const ops = script(lines(before), lines(after));
   const changed = ops.flatMap((o, i) => (o.kind === " " ? [] : [i]));
   const hunks: [number, number][] = [];
@@ -53,16 +54,16 @@ export function unifiedDiff(name: string, before: string, after: string): string
     if (last !== undefined && i - last[1] <= 2 * CONTEXT) last[1] = i;
     else hunks.push([i, i]);
   }
-  const out = [`--- a/${name}`, `+++ b/${name}`];
+  let out = `--- a/${name}\n+++ b/${name}\n`;
   for (const [from, to] of hunks) {
     const start = Math.max(0, from - CONTEXT);
     const part = ops.slice(start, to + CONTEXT + 1);
     const count = (list: Op[], skip: string): number => list.filter((o) => o.kind !== skip).length;
     const head = ops.slice(0, start);
-    out.push(`@@ -${count(head, "+") + 1},${count(part, "+")} +${count(head, "-") + 1},${count(part, "-")} @@`);
-    out.push(...part.map((o) => o.kind + o.line));
+    out += `@@ -${count(head, "+") + 1},${count(part, "+")} +${count(head, "-") + 1},${count(part, "-")} @@\n`;
+    for (const o of part) out += o.kind + (o.line.endsWith("\n") ? o.line : `${o.line}\n\\ No newline at end of file\n`);
   }
-  return `${out.join("\n")}\n`;
+  return out;
 }
 
 export function diffFiles(before: readonly SourceFile[], after: readonly SourceFile[]): string {
