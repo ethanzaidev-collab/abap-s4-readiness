@@ -1,6 +1,6 @@
-import { all, E, fromMacro, own, rangeOfToken, upper, type ExpressionNode, type StatementNode } from "../abap/nodes.js";
+import { all, E, fromMacro, rangeOfToken, upper, type ExpressionNode, type StatementNode } from "../abap/nodes.js";
 import { refOf, type Procedure } from "../abap/scope.js";
-import { accessesOf, fieldsOf, selectsIn, sourcesOf, targetsOf, type Access } from "../abap/sql.js";
+import { accessesOf, fieldsOf, ofQuery, selectsIn, sourceOf, sourcesOf, targetsOf, type Access } from "../abap/sql.js";
 import { tableFact, VAKEY_FIELDS, VAKEY_TABLES } from "../catalog.js";
 import type { Edit, Fix } from "../model.js";
 import { at, eachStatement, inCaseOf, list, type RawFinding, type Rule } from "./rule.js";
@@ -144,9 +144,9 @@ function planStatus(p: Procedure, st: StatementNode, hits: Access[]): Plan {
   if (sourcesOf(hit.select).length > 1) {
     return { noFix: "The status is read with a join. Take it from the document table that is already there and drop the join." };
   }
-  if (selectsIn(st).length > 1) return { noFix: "The status is read in a subquery. A condition on the document table can replace it." };
+  if (selectsIn(st).length > 1) return { noFix: "The status is read in a subquery or in a part of a UNION. A condition on the document table can replace it." };
   const allowed = STATUS_FIELDS[table] ?? [];
-  const named = [...own(hit.select, E.SQLFieldName, []), ...own(hit.select, E.SQLAliasField, [])].map((n) => upper(n).replace(/^.*~/, ""));
+  const named = [...all(hit.select, E.SQLFieldName), ...all(hit.select, E.SQLAliasField)].map((n) => upper(n).replace(/^.*~/, ""));
   if (fieldsOf(hit.select).some((f) => f.name === "*")) return { noFix: "SELECT * would fill a structure of another table. Name the status fields that are needed." };
   const other = named.find((n) => !allowed.includes(n));
   if (other !== undefined) return { noFix: `${other} is not one of the status fields that are known to have moved under the same name.` };
@@ -196,12 +196,12 @@ const VAKEY_REF = new RegExp(`^(${VAKEY_TABLES.join("|")})-(${VAKEY_FIELDS.join(
 function vakeyInSql(st: StatementNode): { ref: string; node: ExpressionNode } | undefined {
   for (const select of selectsIn(st)) {
     const sources = sourcesOf(select);
-    const nodes = [...own(select, E.SQLFieldName, [E.Select]), ...own(select, E.SQLAliasField, [E.Select])];
+    const nodes = [...ofQuery(select, E.SQLFieldName), ...ofQuery(select, E.SQLAliasField)];
     for (const node of nodes) {
       const [a, b] = upper(node).split("~");
       const field = b ?? a ?? "";
       if (!VAKEY_FIELDS.includes(field)) continue;
-      const source = b === undefined ? (sources.length === 1 ? sources[0] : undefined) : sources.find((s) => s.alias === a);
+      const source = b === undefined ? (sources.length === 1 ? sources[0] : undefined) : sourceOf(st, select, a ?? "");
       if (source !== undefined && VAKEY_TABLES.includes(source.table)) return { ref: `${source.table}-${field}`, node };
     }
   }

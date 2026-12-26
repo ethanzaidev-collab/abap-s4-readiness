@@ -51,4 +51,6 @@ A statement can carry several labels. A SELECT that joins two affected tables of
 
 One author wrote the guide, the snippets, the labels and the rules. The split into `dev` and `held-out` guards against tuning a rule until its examples pass. It does not guard against the author overlooking a pattern altogether, and the snippets are short and invented, not a customer's code. The numbers say how the rules do on these snippets and nothing about a real system.
 
-The held-out snippets were committed together with this guide, before the first rule, and are run once, when the rules are frozen. That run is stored in `evals/results/held-out.json` and is not repeated after a change to a rule; the README says what it missed.
+The held-out snippets were committed together with this guide, before the first rule, and are run once, when the rules are frozen. That run is stored in `evals/results/held-out.json` and is never written again; the README says what it missed. None of the misses was used to change a rule.
+
+One defect was corrected after that run. It was found by breaking the rules on purpose and looking whether a test notices, not in the snippets: a subquery was read as a part of the SELECT around it, so its fields and tables were mixed up with the outer ones, and a subquery in an UPDATE or DELETE was not read at all. The score of both sets was the same before and after, and a test compares each new state of the rules with the stored scores.

@@ -1,4 +1,4 @@
-import { all, direct, E, is, literal, own, S, upper } from "./nodes.js";
+import { all, direct, E, hasKeyword, is, literal, own, S, upper, where } from "./nodes.js";
 import type { ExpressionNode, StatementNode, Token } from "./nodes.js";
 import type { Scope } from "./scope.js";
 import { isInternalTable } from "./scope.js";
@@ -89,16 +89,21 @@ export function constantValue(name: string, scope: Scope): string | undefined {
   return v?.origin === "constant" ? v.value : undefined;
 }
 
-const SELECTS = [E.Select, E.SelectCTE];
+/**
+ * The parser has several nodes for a SELECT: one for the statement, others for
+ * a subquery and for the second part of a UNION. All of them hold the keyword.
+ */
+const isQuery = (node: ExpressionNode): boolean => hasKeyword(node, "SELECT");
 
-/** Every SELECT of a statement: subqueries, the parts of a WITH and of a UNION included. */
-export function selectsIn(st: StatementNode): ExpressionNode[] {
-  return SELECTS.flatMap((t) => [...all(st, t)]);
-}
+/** Every SELECT of a statement, outer ones first: subqueries, the parts of a WITH and of a UNION included. */
+export const selectsIn = (st: StatementNode): ExpressionNode[] => where(st, isQuery);
+
+/** Nodes that belong to this SELECT and not to one inside of it. */
+export const ofQuery = (select: ExpressionNode, type: new () => object): ExpressionNode[] => own(select, type, isQuery);
 
 /** The data sources of one SELECT, without those of its subqueries. */
 export function sourceNodes(select: ExpressionNode): ExpressionNode[] {
-  return own(select, E.SQLFromSource, SELECTS);
+  return ofQuery(select, E.SQLFromSource);
 }
 
 export interface SqlSource {
@@ -121,6 +126,15 @@ export function sourcesOf(select: ExpressionNode): SqlSource[] {
   return out;
 }
 
+/**
+ * The table a field name with a prefix belongs to. A subquery can use the
+ * tables of the SELECT around it, and its own come first.
+ */
+export function sourceOf(st: StatementNode, select: ExpressionNode, alias: string): SqlSource | undefined {
+  const around = selectsIn(st).filter((s) => s !== select && where(s, (n) => n === select).length > 0).reverse();
+  return [select, ...around].flatMap(sourcesOf).find((s) => s.alias === alias);
+}
+
 export interface SqlField {
   /** The name in the result: the alias, or the field. `*` for all. */
   name: string;
@@ -131,8 +145,8 @@ export interface SqlField {
 export function fieldsOf(select: ExpressionNode): SqlField[] {
   const sources = sourcesOf(select);
   // Fields after GROUP BY and ORDER BY are different nodes; those of a subquery belong to its own SELECT.
-  const fields = own(select, E.SQLField, SELECTS);
-  if (fields.length === 0) return /^SELECT (SINGLE |DISTINCT |FOR UPDATE )*\*/.test(upper(select)) ? [{ name: "*", ref: undefined }] : [];
+  const fields = ofQuery(select, E.SQLField);
+  if (fields.length === 0) return /\bSELECT (SINGLE |DISTINCT |FOR UPDATE )*\*/.exec(upper(select))?.index === firstSelect(select) ? [{ name: "*", ref: undefined }] : [];
   return fields.map((f) => {
     const alias = direct(f, E.SQLAsName);
     const plain = f.getChildren()[0];
@@ -145,6 +159,9 @@ export function fieldsOf(select: ExpressionNode): SqlField[] {
   });
 }
 
+/** Where the SELECT begins in the text of its node, which may start with a bracket, UNION or EXISTS. */
+const firstSelect = (select: ExpressionNode): number => upper(select).search(/\bSELECT\b/);
+
 export interface SqlTarget {
   kind: "table" | "structure" | "field";
   name: string;
@@ -156,9 +173,9 @@ export interface SqlTarget {
 }
 
 export function targetsOf(select: ExpressionNode): SqlTarget[] {
-  const table = own(select, E.SQLIntoTable, SELECTS)[0];
-  const structure = own(select, E.SQLIntoStructure, SELECTS)[0];
-  const list = own(select, E.SQLIntoList, SELECTS)[0];
+  const table = ofQuery(select, E.SQLIntoTable)[0];
+  const structure = ofQuery(select, E.SQLIntoStructure)[0];
+  const list = ofQuery(select, E.SQLIntoList)[0];
   const read = (node: ExpressionNode, kind: SqlTarget["kind"], holder: ExpressionNode, index?: number): SqlTarget => {
     const inline = all(node, E.InlineData)[0];
     const text = inline === undefined ? node : (all(inline, E.TargetField)[0] ?? inline);

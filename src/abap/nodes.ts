@@ -63,19 +63,28 @@ export function directs(node: StatementNode | ExpressionNode, type: new () => ob
   return node.findDirectExpressions(type as never);
 }
 
-/** Descendants of a type, without looking into nodes of the types in `stop`. The start node itself is not tested. */
-export function own(node: StatementNode | ExpressionNode, type: new () => object, stop: (new () => object)[]): ExpressionNode[] {
+/** Descendants of a type, without looking into nodes for which `stop` is true. The start node itself is not tested. */
+export function own(node: StatementNode | ExpressionNode, type: new () => object, stop: (node: ExpressionNode) => boolean): ExpressionNode[] {
   const out: ExpressionNode[] = [];
   const walk = (n: StatementNode | ExpressionNode): void => {
     for (const c of n.getChildren()) {
       if (!(c instanceof abaplint.Nodes.ExpressionNode)) continue;
       if (c.get() instanceof type) out.push(c);
-      if (!stop.some((s) => c.get() instanceof s)) walk(c);
+      if (!stop(c)) walk(c);
     }
   };
   walk(node);
   return out;
 }
+
+/** Expressions of a statement for which `test` is true, in the order of the text. */
+export function where(node: StatementNode | ExpressionNode, test: (node: ExpressionNode) => boolean): ExpressionNode[] {
+  return node.getChildren().flatMap((c) => (c instanceof abaplint.Nodes.ExpressionNode ? [...(test(c) ? [c] : []), ...where(c, test)] : []));
+}
+
+/** True if one of the direct children is this keyword. */
+export const hasKeyword = (node: ExpressionNode, keyword: string): boolean =>
+  node.getChildren().some((c) => c instanceof abaplint.Nodes.TokenNode && c.getFirstToken().getStr().toUpperCase() === keyword);
 
 /** The source text of a range. */
 export function textOf(file: AbapFile, r: Range): string {

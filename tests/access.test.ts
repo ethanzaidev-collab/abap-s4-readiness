@@ -40,6 +40,10 @@ const READ = [
   "SELECT f1 FROM zhead UNION ALL SELECT f1 FROM # INTO TABLE @DATA(lt_all).",
   "WITH +a AS ( SELECT f1 FROM # ) SELECT f1 FROM +a INTO TABLE @DATA(lt_cte).",
   "INSERT zcopy FROM ( SELECT f1 FROM # ).",
+  "SELECT f1 FROM zhead INTO TABLE lt_x WHERE f1 > ( SELECT MAX( f1 ) FROM # ).",
+  "SELECT f1 FROM zhead INTO TABLE lt_x WHERE f1 IN ( SELECT f1 FROM zitem WHERE f2 IN ( SELECT f2 FROM # ) ).",
+  "DELETE FROM zcopy WHERE f1 IN ( SELECT f1 FROM # ).",
+  "UPDATE zcopy SET f2 = '1' WHERE EXISTS ( SELECT * FROM # WHERE f1 = zcopy~f1 ).",
 ];
 const LOCK = ["SELECT SINGLE FOR UPDATE * FROM # INTO ls_x WHERE f1 = '1'."];
 const WRITE = [
