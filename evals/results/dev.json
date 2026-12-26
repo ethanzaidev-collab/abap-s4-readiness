@@ -1,0 +1,139 @@
+{
+  "digest": "2dd67c84a877822d",
+  "split": "dev",
+  "objects": 22,
+  "total": {
+    "labels": 67,
+    "found": 67,
+    "missed": 0,
+    "wrong": 0,
+    "precision": 1,
+    "recall": 1
+  },
+  "effectRight": 67,
+  "rules": {
+    "konv-read": {
+      "labels": 6,
+      "found": 6,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "konv-write": {
+      "labels": 2,
+      "found": 2,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "status-tables": {
+      "labels": 8,
+      "found": 8,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "condition-vakey": {
+      "labels": 4,
+      "found": 4,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "material-number-length": {
+      "labels": 8,
+      "found": 8,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "material-document-write": {
+      "labels": 5,
+      "found": 5,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "material-document-read": {
+      "labels": 4,
+      "found": 4,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "fi-index-write": {
+      "labels": 6,
+      "found": 6,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "material-ledger-tables": {
+      "labels": 3,
+      "found": 3,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "replaced-transactions": {
+      "labels": 6,
+      "found": 6,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "implicit-order": {
+      "labels": 4,
+      "found": 4,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "native-sql": {
+      "labels": 4,
+      "found": 4,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "view-not-redirected": {
+      "labels": 2,
+      "found": 2,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "pool-cluster-container": {
+      "labels": 3,
+      "found": 3,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "database-hints": {
+      "labels": 2,
+      "found": 2,
+      "missed": 0,
+      "wrong": 0,
+      "precision": 1,
+      "recall": 1
+    }
+  },
+  "missed": [],
+  "wrong": [],
+  "wrongEffect": []
+}
