@@ -191,8 +191,9 @@ class Builder {
       for (const p of m.getParameters()) {
         if (p.type === undefined || scope.variables.has(p.name.toUpperCase())) continue;
         const row: Shape = { kind: "ref", name: p.type.toUpperCase() };
+        const direction: string = p.direction;
         const shape: Shape =
-          p.direction === "tables" ? { kind: "table", row, category: "standard", key: "default", headerLine: true } : row;
+          direction === "tables" ? { kind: "table", row, category: "standard", key: "default", headerLine: true } : row;
         const name = p.name.toUpperCase();
         scope.variables.set(name, {
           name, shape, value: undefined, origin: "parameter", file: procedure.file, statement: procedure.statements[0]!, procedure,
