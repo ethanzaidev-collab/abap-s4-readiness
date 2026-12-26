@@ -59,15 +59,18 @@ describe("a patch is rejected", () => {
   test("if the code no longer parses", async () => {
     const r = await gate(files, honest, [await withEdit({ text: "v_konv (( FROM" })]);
     expect([r.patches[0]!.verdict, failing(r)]).toEqual(["rejected", ["parses"]]);
+    expect(r.patches[0]!.checks.map((c) => c.detail)).toEqual([expect.stringMatching(/^1 statements can no longer be parsed: SELECT kposn FROM v_konv \(\(/), "The rule no longer reports the statement.", "No rule reports anything new."]);
     expect(text(r.files)).toBe(SOURCE);
   });
   test("if the finding is still there", async () => {
     const r = await gate(files, honest, [await withEdit({ text: "KONV" })]);
     expect([r.patches[0]!.verdict, failing(r)]).toEqual(["rejected", ["finding gone"]]);
+    expect(r.patches[0]!.checks.map((c) => c.detail)).toEqual(["Every statement is still understood by the parser.", "The rule still reports the statement.", "No rule reports anything new."]);
   });
   test("if it brings a new finding, of another rule or in another place", async () => {
     const r = await gate(files, honest, [await withEdit({ text: "vbuk" })]);
     expect([r.patches[0]!.verdict, failing(r)]).toEqual(["rejected", ["nothing new"]]);
+    expect(r.patches[0]!.checks.at(-1)!.detail).toBe("New: status-tables in zcl_a.clas.abap");
   });
   test("if it only hides the finding behind a comment", async () => {
     const patch = await withEdit({ startCol: 1, endCol: 1, text: '    "s4r:ignore konv-read because I say so\n' });
