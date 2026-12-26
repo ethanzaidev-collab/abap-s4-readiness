@@ -71,6 +71,11 @@ export const SOURCES = {
     url: `${KBA}/2901354`,
     kind: "SAP Knowledge Base Article",
   },
+  kbaBlockedDocuments: {
+    title: "KBA 3048220, Credit overview and Credit master sheet menu options grayed out (preview; describes VKM1 and VKM4 on SAP S/4HANA)",
+    url: `${KBA}/3048220`,
+    kind: "SAP Knowledge Base Article",
+  },
   konvEmpty: {
     title: "RUN_RENAME_KONV_AVOID_CONVERS phase, SAP Support Content (log of a conversion: KONV renamed, empty table created)",
     url: "https://help.sap.com/docs/SUPPORT_CONTENT/sl/3362917286.html",

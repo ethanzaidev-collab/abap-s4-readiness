@@ -15,7 +15,7 @@ AT USER-COMMAND.
     WHEN 'XD03'.
       MESSAGE 'Display XD03' TYPE 'S'.
     WHEN 'CRED'.
-      CALL TRANSACTION 'VKM1'.   "@ replaced-transactions fails
+      CALL TRANSACTION 'VKM1'.   "@ replaced-transactions changed
     WHEN 'DOCU'.
       SET PARAMETER ID 'MBN' FIELD gv_mblnr.
       CALL TRANSACTION 'MB03' AND SKIP FIRST SCREEN.   "@ replaced-transactions changed

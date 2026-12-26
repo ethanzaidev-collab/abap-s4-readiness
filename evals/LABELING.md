@@ -60,4 +60,6 @@ Four defects were corrected after that run. They were found by breaking the rule
 - `implicit-order` knew that a function or a FORM may sort a table it can change, and did not know it of a method.
 - `status-tables` offered a patch for a SELECT whose field list is only known at run time.
 
+One label was corrected as well, in a review after the run: a call of VKM1 had been labelled `fails`, because the Simplification List has VKM1 and VKM4 among the transactions that are not available. SAP's support articles describe both on SAP S/4HANA, so the label and the rule now say `changed`.
+
 The scores of both sets were the same before and after, and a test compares each new state of the rules with the stored scores.

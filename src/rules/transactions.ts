@@ -18,9 +18,9 @@ export const replacedTransactions: Rule = {
   id: "replaced-transactions",
   title: "Calls of transactions that were redirected, replaced or removed",
   about:
-    "The transactions for customers and suppliers lead to transaction BP. The MB transactions for goods movements still exist, are not to be used by custom code and work with the old lock concept. Transactions of the former credit management are gone. A call with a batch input table was recorded for other screens and cannot be expected to work.",
+    "The transactions for customers and suppliers lead to transaction BP. The MB transactions for goods movements still exist, are not to be used by custom code and work with the old lock concept. Transactions of the former credit management are gone; about VKM1 and VKM4 the pages disagree, so these count as replaced. A call with a batch input table was recorded for other screens and cannot be expected to work.",
   leavesAlone: "Transaction codes in other literals, for example in a message or a comparison with SY-TCODE. A code in a variable cannot be judged.",
-  sources: ["partner", "goodsMovement", "credit"],
+  sources: ["partner", "goodsMovement", "credit", "kbaBlockedDocuments"],
   check: (ctx) =>
     eachStatement(ctx, (st, p) => {
       const operand = codeOperand(st);

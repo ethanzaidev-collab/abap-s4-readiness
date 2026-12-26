@@ -106,10 +106,17 @@ addT("MB01 MB04 MB05 MB0A MB11 MB1A MB1B MB1C MB31 MBNL MBRL MBSF MBSL MBSU", {
 });
 addT("MB02 MB03", { kind: "replaced", advice: "Use function module MIGO_DIALOG.", source: "goodsMovement" });
 addT("MBST", { kind: "replaced", advice: "Cancel with BAPI_GOODSMVT_CANCEL.", source: "goodsMovement" });
-addT("F.28 F.31 F.32 F.33 F.34 FCV1 FCV2 FCV3 FD24 FD32 FDK43 S_ALR_87012215 S_ALR_87012218 VKM1 VKM2 VKM3 VKM4 VKM5", {
+addT("F.28 F.31 F.32 F.33 F.34 FCV1 FCV2 FCV3 FD24 FD32 FDK43 S_ALR_87012215 S_ALR_87012218 VKM2 VKM3 VKM5", {
   kind: "gone",
   advice:
-    "Credit management in FI-AR is not available. SAP Credit Management replaces it, for example UKM_BP for FD32 and UKM_MY_DCDS for VKM1.",
+    "Credit management in FI-AR is not available. SAP Credit Management replaces it, for example UKM_BP for FD32.",
+  source: "credit",
+});
+// The Simplification List has these two among the transactions that are not available. SAP's support articles describe them on S/4HANA.
+addT("VKM1 VKM4", {
+  kind: "replaced",
+  advice:
+    "Release blocked documents with UKM_MY_DCDS. The Simplification List calls VKM1 and VKM4 not available, while SAP support articles describe them on SAP S/4HANA: try them on your release.",
   source: "credit",
 });
 

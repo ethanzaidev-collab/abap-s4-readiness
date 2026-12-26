@@ -119,7 +119,7 @@ Made from the code with `s4r rules --markdown`. Every page under a rule was open
 
 ## replaced-transactions
 
-**Calls of transactions that were redirected, replaced or removed.** The transactions for customers and suppliers lead to transaction BP. The MB transactions for goods movements still exist, are not to be used by custom code and work with the old lock concept. Transactions of the former credit management are gone. A call with a batch input table was recorded for other screens and cannot be expected to work.
+**Calls of transactions that were redirected, replaced or removed.** The transactions for customers and suppliers lead to transaction BP. The MB transactions for goods movements still exist, are not to be used by custom code and work with the old lock concept. Transactions of the former credit management are gone; about VKM1 and VKM4 the pages disagree, so these count as replaced. A call with a batch input table was recorded for other screens and cannot be expected to work.
 
 *Left alone:* Transaction codes in other literals, for example in a message or a comparison with SY-TCODE. A code in a variable cannot be judged.
 
@@ -128,6 +128,7 @@ Made from the code with `s4r rules --markdown`. Every page under a rule was open
 - SAP documentation: [Simplification List for SAP S/4HANA 2023, 3.19 Business Partner Approach, p. 155](https://help.sap.com/doc/c34b5ef72430484cb4d8895d5edd12af/2023/en-US/SIMPL_OP2023.pdf#page=155)
 - SAP documentation: [Simplification List for SAP S/4HANA 2023, 27.6 Availability of Transactions in MM-IM, p. 645](https://help.sap.com/doc/c34b5ef72430484cb4d8895d5edd12af/2023/en-US/SIMPL_OP2023.pdf#page=645)
 - SAP documentation: [Simplification List for SAP S/4HANA 2023, 18.1 Credit Management, p. 440](https://help.sap.com/doc/c34b5ef72430484cb4d8895d5edd12af/2023/en-US/SIMPL_OP2023.pdf#page=440)
+- SAP Knowledge Base Article: [KBA 3048220, Credit overview and Credit master sheet menu options grayed out (preview; describes VKM1 and VKM4 on SAP S/4HANA)](https://userapps.support.sap.com/sap/support/knowledge/en/3048220)
 
 ## implicit-order
 

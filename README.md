@@ -108,7 +108,7 @@ Four rules missed something in the held-out set. The other 11 found all of their
 | `replaced-transactions` | 7 | 6 | 0.857 | a transaction code in a variable |
 | `implicit-order` | 8 | 7 | 0.875 | a table filled in one method and searched in another |
 
-**The same author wrote the rules, the snippets and the labels.** The split guards against tuning a rule until its examples pass, not against a pattern nobody thought of. Four defects were corrected after the held-out run, [listed in the guide](evals/LABELING.md); the scores did not change.
+**The same author wrote the rules, the snippets and the labels.** The split guards against tuning a rule until its examples pass, not against a pattern nobody thought of. Four defects and one label were corrected after the held-out run, [listed in the guide](evals/LABELING.md); the scores did not change.
 
 **Judged by running code.** For `implicit-order` there is a second opinion that shares nothing with the rule: 240 random programs, each run on two databases that differ only in the order of the rows. 68 print something else on the second one, and the rule reports every one of them. It also reports 28 that happen to print the same.
 
@@ -176,7 +176,7 @@ npm run eval -- held-out                 # scores the snippets again
 - **No SAP system was used.** Findings and patches have to be confirmed on the release you go to. V_KONV, for example, is described by SAP; that its columns fit every use was not checked.
 - **ATC knows far more.** It uses SAP's simplification database and has quick fixes for several of the same cases: material number length, KONV, VBUK and VBUP, and missing ORDER BY ([Custom Code Migration Guide 2022](https://help.sap.com/doc/9dcbc5e47ba54a5cbb509afaa49dd5a1/2022.001/en-US/CustomCodeMigration_EndtoEnd.pdf), p. 72). The Custom Code Migration app also finds code nobody uses. What this adds is a check without a system and a unit test behind each patch.
 - **15 patterns are few.** No finding does not mean ready.
-- **The sources are public pages,** mainly the Simplification List for SAP S/4HANA 2023 and the keyword documentation 7.58. SAP Notes need a login and were not read; two Knowledge Base Articles were read as previews.
+- **The sources are public pages,** mainly the Simplification List for SAP S/4HANA 2023 and the keyword documentation 7.58. SAP Notes need a login and were not read; three Knowledge Base Articles were read as previews.
 - **An object is read on its own,** without the constants and types of others. A name in a variable is not guessed. `implicit-order` sees tables filled with INTO TABLE, within one procedure, and not those inside a structure. It follows the text, not the branches.
 - **Not reported:** INSERT or MODIFY of whole rows into tables that hold master data and stock, reads of MARC, SELECT ... UP TO n ROWS without ORDER BY, and the length of fields in your own tables.
 - **Macros** are expanded, but an offset or length inside one is missed, and nothing in them is patched.
