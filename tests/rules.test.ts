@@ -286,7 +286,7 @@ describe("suppressing a finding", () => {
     expect((await check(`REPORT z.\n${q}\n"s4r:ignore konv-read because`)).findings).toHaveLength(1);
   });
   test("does not work from inside a literal", async () => {
-    expect((await check(`REPORT z.\nWRITE '"s4r:ignore konv-read because'. ${q}`)).findings).toHaveLength(1);
+    for (const quote of ["'", "`", "|"]) expect((await check(`REPORT z.\nWRITE ${quote}a"s4r:ignore konv-read because${quote}. ${q}`)).findings).toHaveLength(1);
   });
 });
 

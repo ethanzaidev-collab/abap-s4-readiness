@@ -110,7 +110,6 @@ export interface SqlSource {
   table: string;
   /** The name fields are addressed with: the alias, or the table itself. */
   alias: string;
-  hasAlias: boolean;
   token: Token;
 }
 
@@ -121,7 +120,7 @@ export function sourcesOf(select: ExpressionNode): SqlSource[] {
     if (db === undefined) continue;
     const table = db.concatTokens().trim().toUpperCase();
     const alias = direct(s, E.SQLAsName);
-    out.push({ table, alias: alias === undefined ? table : upper(alias), hasAlias: alias !== undefined, token: db.getFirstToken() });
+    out.push({ table, alias: alias === undefined ? table : upper(alias), token: db.getFirstToken() });
   }
   return out;
 }
@@ -144,8 +143,8 @@ export interface SqlField {
 
 export function fieldsOf(select: ExpressionNode): SqlField[] {
   const sources = sourcesOf(select);
-  // Fields after GROUP BY and ORDER BY are different nodes; those of a subquery belong to its own SELECT.
-  const fields = ofQuery(select, E.SQLField);
+  // Not those of a subquery, and not those behind GROUP BY.
+  const fields = own(select, E.SQLField, (n) => isQuery(n) || n.get() instanceof E.SQLGroupBy);
   if (fields.length === 0) return /\bSELECT (SINGLE |DISTINCT |FOR UPDATE )*\*/.exec(upper(select))?.index === firstSelect(select) ? [{ name: "*", ref: undefined }] : [];
   return fields.map((f) => {
     const alias = direct(f, E.SQLAsName);

@@ -148,6 +148,7 @@ function planStatus(p: Procedure, st: StatementNode, hits: Access[]): Plan {
   const allowed = STATUS_FIELDS[table] ?? [];
   const named = [...all(hit.select, E.SQLFieldName), ...all(hit.select, E.SQLAliasField)].map((n) => upper(n).replace(/^.*~/, ""));
   if (fieldsOf(hit.select).some((f) => f.name === "*")) return { noFix: "SELECT * would fill a structure of another table. Name the status fields that are needed." };
+  if (fieldsOf(hit.select).length === 0) return { noFix: "Which fields are read is only known at run time." };
   const other = named.find((n) => !allowed.includes(n));
   if (other !== undefined) return { noFix: `${other} is not one of the status fields that are known to have moved under the same name.` };
   const kind = documentKind(hit.select, p);

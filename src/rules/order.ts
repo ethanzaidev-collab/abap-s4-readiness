@@ -128,12 +128,12 @@ function analyse(p: Procedure): Pending[] {
       loops.pop();
     } else if (is(st, S.At)) {
       if (/^AT (NEW|END OF) /.test(upper(st))) use(loops.at(-1), { kind: "group", st });
-    } else if (is(st, S.Perform, S.CallFunction)) {
-      // The callee may sort what it can change.
-      const w = words(st);
-      const from = w.findIndex((x) => x === "TABLES" || x === "CHANGING");
-      if (from >= 0) for (const x of w.slice(from + 1)) drop(x.replace(/\[\]|\.$/g, ""));
     }
+
+    // Whoever is called may sort, or fill anew, what it can change.
+    const w = words(st);
+    const from = w.findIndex((x) => x === "TABLES" || x === "CHANGING" || x === "IMPORTING");
+    if (from >= 0) for (const x of w.slice(from + 1)) drop(x.replace(/^@?(ME->)?|\[\]|\)?\.$/g, ""));
   }
   return [...done];
 }
@@ -192,7 +192,6 @@ function plan(p: Procedure, x: Pending): { fix?: Fix; noFix?: string } {
   const target = targetsOf(select).find((t) => t.kind === "table")!;
   if (fromMacro(x.select)) return { noFix: "The statement comes from a macro. Change the macro." };
   if (target.appending) return { noFix: "The table is filled in several steps. It has to be sorted after the last one." };
-  if (/ PACKAGE SIZE /.test(upper(x.select))) return { noFix: "The table is filled in packages." };
   const order = sortOrder(x.uses, columnsOf(p, select));
   if ("reason" in order) return { noFix: order.reason };
 

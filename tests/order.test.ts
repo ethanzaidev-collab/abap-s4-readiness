@@ -181,6 +181,8 @@ describe("implicit-order, judged by running the code", () => {
     const real = [...flagged].filter((i) => differs.has(i)).length;
     console.log(`implicit-order on ${PROGRAMS} random programs: ${differs.size} depend on the order, ${flagged.size} reported, ${real} of these depend on it`);
     expect(real / flagged.size).toBeGreaterThan(0.6);
+    // The figures in the README.
+    if (SEED === 20261226 && PROGRAMS === 240) expect([differs.size, flagged.size, real]).toEqual([68, 96, 68]);
   });
 
   test("a patched program prints the same on both", async () => {

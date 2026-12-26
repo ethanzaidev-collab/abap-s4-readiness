@@ -53,4 +53,11 @@ One author wrote the guide, the snippets, the labels and the rules. The split in
 
 The held-out snippets were committed together with this guide, before the first rule, and are run once, when the rules are frozen. That run is stored in `evals/results/held-out.json` and is never written again; the README says what it missed. None of the misses was used to change a rule.
 
-One defect was corrected after that run. It was found by breaking the rules on purpose and looking whether a test notices, not in the snippets: a subquery was read as a part of the SELECT around it, so its fields and tables were mixed up with the outer ones, and a subquery in an UPDATE or DELETE was not read at all. The score of both sets was the same before and after, and a test compares each new state of the rules with the stored scores.
+Four defects were corrected after that run. They were found by breaking the rules on purpose and looking whether a test notices, not in the snippets:
+
+- A subquery was read as a part of the SELECT around it, so its fields and tables were mixed up with the outer ones, and a subquery in an UPDATE or DELETE was not read at all.
+- Fields behind GROUP BY were taken for columns of the result, so a SORT could name a column that is not there.
+- `implicit-order` knew that a function or a FORM may sort a table it can change, and did not know it of a method.
+- `status-tables` offered a patch for a SELECT whose field list is only known at run time.
+
+The scores of both sets were the same before and after, and a test compares each new state of the rules with the stored scores.

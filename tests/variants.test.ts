@@ -24,7 +24,8 @@ const cases = (rule: string, list: Case[]): void => {
   test.each(list)(`${rule}: %s`, async (code, effect, effort, message, advice, noFix) => {
     const f = await only(code, rule);
     expect([f.effect, f.effort]).toEqual([effect, effort]);
-    expect(f.message).toContain(message);
+    // A sentence that is given with its period has to be the last one.
+    expect(f.message).toMatch(message.endsWith(".") ? new RegExp(`${message.replaceAll(".", "\\.")}$`) : message);
     expect(f.advice).toContain(advice);
     if (noFix === undefined) expect(f.noFix).toBeUndefined();
     else expect(f.noFix).toContain(noFix);
@@ -49,6 +50,7 @@ describe("what a finding says, and why there is no patch", () => {
     [`${VA} SELECT gbstk FROM vbuk WHERE vbeln = @x UNION SELECT gbstk FROM zold INTO TABLE @DATA(lt).`, "wrong-result", "medium", "Reads VBUK", "Read the status", "part of a UNION"],
     [`${VA} SELECT SINGLE gbstk FROM ('VBUK') INTO lv WHERE vbeln = x.`, "wrong-result", "medium", "Reads VBUK", "Read the status", "Needs a decision"],
     [`${VA} SELECT SINGLE FOR UPDATE gbstk FROM vbuk INTO lv WHERE vbeln = x.`, "wrong-result", "medium", "Reads VBUK", "Read the status", "Needs a decision"],
+    [`${VA} SELECT (lt_fields) FROM vbuk INTO CORRESPONDING FIELDS OF TABLE lt WHERE vbeln = x.`, "wrong-result", "medium", "Reads VBUK", "Read the status", "only known at run time"],
     ["UPDATE vbup SET gbsta = 'C' WHERE vbeln = '1'.", "no-effect", "large", "Changes VBUP. The status that counts is in VBAP and LIPS", "Let the application set the status", "cannot be written past it"],
   ]);
   cases("fi-index-write", [
@@ -65,6 +67,7 @@ describe("what a finding says, and why there is no patch", () => {
   ]);
   cases("replaced-transactions", [
     ["CALL TRANSACTION 'XD01'.", "changed", "medium", "Calls XD01, which leads to transaction BP.", "transaction BP", "other parameters"],
+    ["CALL TRANSACTION 'MB01'.", "changed", "medium", "Calls MB01, which custom code should no longer use.", "BAPI_GOODSMVT_CREATE", "other parameters"],
     ["CALL TRANSACTION 'MB01' USING lt_bdc MODE 'N'.", "changed", "large", "The batch input was recorded for other screens", "BAPI_GOODSMVT_CREATE", "other parameters"],
     ["LEAVE TO TRANSACTION 'FD32'.", "fails", "medium", "not available any more", "UKM_BP", "other parameters"],
     ["CALL FUNCTION 'ABAP4_CALL_TRANSACTION' EXPORTING tcode = 'MB03' TABLES using_tab = lt_bdc.", "changed", "large", "The batch input was recorded", "MIGO_DIALOG", "other parameters"],
@@ -162,6 +165,7 @@ describe("a longer way round", () => {
     expect(await kind("DATA ls TYPE likp. DATA(l2) = 1 + ls.", "@l2-vbeln")).toBe("-");
     expect(await kind("SELECT SINGLE vbeln FROM likp INTO @DATA(l2).", "@l2")).toBe("LIKP");
     expect(await kind("SELECT SINGLE * FROM likp INTO @DATA(l2).", "@l2-vbeln")).toBe("LIKP");
+    expect(await kind("DATA lt TYPE TABLE OF vbeln_vl.", "@lt[ 1 ]")).toBe("LIKP");
     expect(await kind("SELECT vbeln, erdat FROM likp INTO TABLE @DATA(lt).", "@lt[ 1 ]-vbeln")).toBe("LIKP");
     expect(await kind("SELECT SINGLE erdat, vbeln FROM likp INTO ( @DATA(d), @DATA(n) ).", "@n")).toBe("LIKP");
     expect(await kind("SELECT SINGLE erdat, vbeln FROM likp INTO ( @DATA(d), @DATA(n) ).", "@d")).toBe("-");
@@ -210,8 +214,16 @@ describe("a longer way round", () => {
     expect(await at(`FORM f. ${c} ENDFORM.`)).toBe(0);
   });
   test("the locals of one procedure are not those of the next", async () => {
-    const code = "FORM a. DATA konv TYPE TABLE OF zown WITH HEADER LINE. MODIFY konv. ENDFORM. FORM b. MODIFY konv FROM ls. ENDFORM. MODIFY konv FROM ls.";
-    expect(await body(code, "konv-write")).toHaveLength(2);
+    const local = "DATA konv TYPE TABLE OF zown WITH HEADER LINE. MODIFY konv FROM ls.";
+    expect(await body(`FORM a. ${local} ENDFORM. FORM b. MODIFY konv FROM ls. ENDFORM.`, "konv-write")).toHaveLength(1);
+    expect(await body(`FORM a. ${local} ENDFORM. MODIFY konv FROM ls.`, "konv-write")).toHaveLength(1);
+    expect(await body(`CLASS lcl DEFINITION. PUBLIC SECTION. METHODS m. ENDCLASS. CLASS lcl IMPLEMENTATION. METHOD m. ${local} ENDMETHOD. ENDCLASS. MODIFY konv FROM ls.`, "konv-write")).toHaveLength(1);
+    expect(await body("FORM a. TYPES ty TYPE c LENGTH 18. DATA lv_matnr TYPE ty. ENDFORM.", "material-number-length")).toHaveLength(1);
+  });
+  test("a component is not a variable, and OCCURS makes a table", async () => {
+    expect(await body("DATA: BEGIN OF ls, konv TYPE TABLE OF zown WITH DEFAULT KEY, END OF ls. MODIFY konv FROM wa.", "konv-write")).toHaveLength(1);
+    expect(await body("DATA BEGIN OF konv OCCURS 0. INCLUDE STRUCTURE konv. DATA END OF konv. MODIFY konv FROM wa. MODIFY konv.")).toEqual([]);
+    expect(await body("DATA konv LIKE zown OCCURS 0 WITH HEADER LINE. MODIFY konv FROM wa.")).toEqual([]);
   });
 });
 
@@ -260,6 +272,7 @@ describe("implicit-order, the way of the data", () => {
     expect(await plan("LOOP AT lt INTO ls. AT NEW a. ENDAT. ENDLOOP.")).toContain("inside the loop");
     expect(await plan("DELETE ADJACENT DUPLICATES FROM lt COMPARING ALL FIELDS.")).toContain("every field");
     expect(await plan("DELETE ADJACENT DUPLICATES FROM lt COMPARING (f).")).toContain("plain field names");
+    expect(await plan("DELETE ADJACENT DUPLICATES FROM lt USING KEY k COMPARING a.")).toContain("plain field names");
     expect(await plan(`${B} READ TABLE lt INTO ls WITH KEY a = 1 b = 2 BINARY SEARCH.`)).toBe("Sort lt after the SELECT, by a, b");
     expect(await plan("READ TABLE lt INTO ls WITH KEY b = 1 a = 2 BINARY SEARCH. READ TABLE lt INTO ls WITH KEY b = 1 BINARY SEARCH.")).toBe("Sort lt after the SELECT, by b, a");
     expect(await plan("READ TABLE lt INTO ls WITH KEY zz = 1 BINARY SEARCH.")).toContain("does not fit the columns");
@@ -272,8 +285,16 @@ describe("implicit-order, the way of the data", () => {
     expect(await plan("READ TABLE lt INTO lv WITH KEY table_line = '1' BINARY SEARCH.", "\nSELECT vbeln FROM vbap INTO TABLE lt.\n", ONE)).toBe("Sort lt after the SELECT");
     expect(await plan("DELETE ADJACENT DUPLICATES FROM lt.", "\nSELECT vbeln FROM vbap INTO TABLE lt.\n", ONE)).toBe("Sort lt after the SELECT");
     expect(await plan("READ TABLE lt INTO lv WITH KEY a = '1' BINARY SEARCH.", "\nSELECT vbeln FROM vbap INTO TABLE lt.\n", ONE)).toContain("does not fit the table");
-    const INC = "DATA BEGIN OF ls. INCLUDE TYPE zmore. DATA a TYPE i. DATA END OF ls. DATA lt LIKE TABLE OF ls.";
+    // What an include brings along is not known, nor what comes first in the row.
+    const INC = "DATA BEGIN OF ls. INCLUDE TYPE zmore. DATA a TYPE i. DATA b TYPE i. DATA END OF ls. DATA lt LIKE TABLE OF ls.";
     expect(await plan(B, Q, INC)).toContain("if that identifies a row");
+    expect(await plan(B, "\nSELECT vbeln posnr netwr FROM vbap INTO TABLE lt.\n")).toContain("if that identifies a row");
+    const V = "READ TABLE lt INTO ls WITH KEY posnr = 1 BINARY SEARCH.";
+    expect(await plan(V, "\nSELECT vbeln posnr FROM vbap INTO TABLE lt.\n", "DATA lt TYPE TABLE OF vbap.")).toContain("if that identifies a row");
+    expect(await plan(V, "\nSELECT vbeln posnr FROM vbap INTO CORRESPONDING FIELDS OF TABLE lt.\n", "DATA lt TYPE TABLE OF vbap.")).toBe("Sort lt after the SELECT, by posnr, vbeln");
+    expect(await plan("READ TABLE lt INTO lv WITH KEY table_line = '1' BINARY SEARCH.", "\nSELECT vbeln FROM vbap INTO TABLE lt.\n", "DATA lt TYPE TABLE OF char10.")).toBe("Sort lt after the SELECT");
+    // In an inline table the columns have the names that the SELECT gives them.
+    expect(await plan("READ TABLE lt INTO ls WITH KEY doc = 1 BINARY SEARCH.", "\nSELECT i~vbeln AS doc, i~posnr, COUNT( * ) AS n FROM vbap AS i GROUP BY i~vbeln, i~posnr INTO TABLE @DATA(lt).\n", "")).toBe("Sort lt after the SELECT, by doc, posnr, n");
   });
   test("a second SELECT, an ORDER BY, a copy and a lost copy", async () => {
     const B = "READ TABLE lt INTO ls WITH KEY a = 1 BINARY SEARCH.";
@@ -287,7 +308,23 @@ describe("implicit-order, the way of the data", () => {
     expect(await found(`${Q}FREE lt.\n${B}`)).toHaveLength(0);
     expect(await found(`${Q}CALL FUNCTION 'Z_SORT' TABLES t = lt.\n${B}`)).toHaveLength(0);
     expect(await found(`${Q}CALL FUNCTION 'Z_USE' EXPORTING i = 1.\n${B}`)).toHaveLength(1);
+    for (const call of ["CALL FUNCTION 'Z_SORT' CHANGING c = lt[].", "CALL FUNCTION 'Z_GET' IMPORTING e = lt.", "PERFORM f CHANGING lt.", "sort_it( CHANGING c = lt ).", "lo->sort_it( EXPORTING i = 1 CHANGING c = me->lt ).", "zcl_x=>get( IMPORTING e = lt ).", "CALL METHOD lo->sort_it CHANGING c = lt.", "ok = lo->sort_it( CHANGING c = lt )."]) {
+      expect([call, (await found(`${Q}${call}\n${B}`)).length]).toEqual([call, 0]);
+    }
+    expect(await found(`${Q}lo->use_it( EXPORTING i = lt CHANGING c = l2 ).\n${B}`)).toHaveLength(1);
+    expect(await found(`${Q}lo->use_it( i = lt ).\n${B}`)).toHaveLength(1);
     expect(await found(`${Q}LOOP AT lt INTO ls.\nLOOP AT l2 INTO ls. ENDLOOP.\nAT NEW a. ENDAT.\nENDLOOP.`)).toHaveLength(1);
+  });
+  test("a table with a header line: which statements mean the header only", async () => {
+    const H = ["DATA lt TYPE TABLE OF vbap WITH HEADER LINE.", "DATA: BEGIN OF lt OCCURS 0, a TYPE i, END OF lt.", "FORM f TABLES lt STRUCTURE vbap."];
+    for (const h of H) {
+      const rest = async (code: string): Promise<number> => (await body(`${h}\nSELECT vbeln FROM vbap INTO TABLE lt.\n${code}\nREAD TABLE lt INDEX 1.${h.startsWith("FORM") ? " ENDFORM." : ""}`, "implicit-order")).length;
+      expect([h, await rest("CLEAR lt."), await rest("lt = ls."), await rest("CLEAR lt[]."), await rest("lt[] = l2[]."), await rest("REFRESH lt.")]).toEqual([h, 1, 1, 0, 0, 0]);
+    }
+  });
+  test("the places that depend on the order are linked", async () => {
+    const f = (await found(`${Q}READ TABLE lt INTO ls WITH KEY a = 1 BINARY SEARCH.\nREAD TABLE lt INTO ls INDEX 1.`))[0]!;
+    expect(f.related.map((r) => [r.startRow, r.message])).toEqual([[3, "This statement searches with BINARY SEARCH."], [4, "This statement takes the row at a fixed position."]]);
   });
   test("lower case stays lower case", async () => {
     expect(await patched(`report z.\n${S.toLowerCase()}\n  select vbeln posnr from vbap into table lt.\nread table lt into ls with key a = '1' binary search.`)).toContain("\n  sort lt by a b.\n");
