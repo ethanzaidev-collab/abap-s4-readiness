@@ -1,0 +1,48 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Check the ABAP sources against their stub dictionary
+        run: npm run lint:abap
+      - name: Build
+        run: npm run build
+      - name: Tests, with the ABAP Unit tests of the sample in both worlds
+        run: npm test
+      - name: Score the labelled snippets
+        run: |
+          npm run eval -- dev
+          npm run eval -- held-out
+      - name: Check the old sample and write every kind of report
+        run: |
+          node dist/cli.js check abap/legacy --fail-on never --sarif report.sarif --json report.json --html report.html
+          npm run check:sarif -- report.sarif
+      - name: The migrated sample has nothing left above "info"
+        run: node dist/cli.js check abap/migrated --fail-on warning
+      - name: Make patches, prove them, and apply them with git
+        run: |
+          node dist/cli.js fix abap/legacy --world abap/worlds/s4 --patch fixes.patch
+          git apply --check fixes.patch

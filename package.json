@@ -23,6 +23,7 @@
     "lint:abap": "node scripts/lint-abap.mjs",
     "fetch:openabap": "node scripts/fetch-open-abap-core.mjs",
     "test": "vitest run",
+    "check:sarif": "node scripts/check-sarif.mjs",
     "eval": "tsc -p tsconfig.evals.json && node .cache/evals/evals/run.js",
     "pretest": "npm run --silent fetch:openabap"
   },
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@types/node": "^22.20.8",
+    "ajv": "^6.15.1",
     "eslint": "^10.17.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",
