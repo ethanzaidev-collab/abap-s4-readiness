@@ -1,0 +1,19 @@
+REPORT zh22_sort_variants.
+DATA lt_a TYPE STANDARD TABLE OF vbap.
+DATA lt_b TYPE STANDARD TABLE OF vbap.
+DATA lt_h TYPE HASHED TABLE OF vbak WITH UNIQUE KEY vbeln.
+DATA ls_a TYPE vbap.
+SELECT * FROM vbap INTO TABLE lt_a WHERE matnr = 'A1'.
+SORT lt_a.
+DELETE ADJACENT DUPLICATES FROM lt_a COMPARING ALL FIELDS.
+SELECT * FROM vbap APPENDING TABLE lt_b WHERE matnr = 'A1'.   "@ implicit-order wrong-result
+SELECT * FROM vbap APPENDING TABLE lt_b WHERE matnr = 'A2'.   "@ implicit-order wrong-result
+DELETE ADJACENT DUPLICATES FROM lt_b COMPARING vbeln posnr.
+SELECT * FROM vbak INTO TABLE lt_h WHERE erdat = sy-datum.
+READ TABLE lt_h WITH TABLE KEY vbeln = '1' TRANSPORTING NO FIELDS.
+CLEAR lt_a.
+SELECT * FROM vbap INTO TABLE lt_a WHERE matnr = 'A3'.
+CLEAR lt_a.
+READ TABLE lt_a INTO ls_a INDEX 1.
+SELECT * FROM vbap INTO TABLE lt_a WHERE matnr = 'A4' ORDER BY PRIMARY KEY.
+READ TABLE lt_a INTO ls_a WITH KEY vbeln = '1' BINARY SEARCH.
