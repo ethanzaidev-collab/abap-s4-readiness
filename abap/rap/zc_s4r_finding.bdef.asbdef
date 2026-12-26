@@ -1,0 +1,14 @@
+projection;
+strict ( 2 );
+
+define behavior for ZC_S4R_FINDING alias Finding
+use etag
+{
+  use create;
+  use update;
+
+  use action startWork;
+  use action resolve;
+  use action acceptRisk;
+  use action reopen;
+}

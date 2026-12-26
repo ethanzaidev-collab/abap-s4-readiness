@@ -1,0 +1,6 @@
+{
+  "name": "S/4-like",
+  "about": "Tables as SAP S/4HANA has them, with the documented changes of behaviour. A model, not SAP S/4HANA.",
+  "folders": ["../../ddic/common", "../../ddic/s4", "../../fixture/s4"],
+  "setup": "setup.mjs"
+}

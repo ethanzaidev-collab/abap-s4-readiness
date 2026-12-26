@@ -1,0 +1,46 @@
+managed implementation in class zbp_r_s4r_finding unique;
+strict ( 2 );
+
+define behavior for ZR_S4R_FINDING alias Finding
+persistent table zs4r_finding
+lock master
+authorization master ( global )
+etag master LocalLastChangedAt
+{
+  create;
+  update;
+  delete;
+
+  field ( numbering : managed, readonly ) FindingUuid;
+  field ( readonly ) Status, Reason, CreatedBy, CreatedAt, LastChangedBy, LastChangedAt, LocalLastChangedAt;
+  field ( readonly : update ) Fingerprint, RuleId, Effect, ObjectType, ObjectName, LineNumber, MessageText;
+  field ( mandatory : create ) Fingerprint, RuleId, ObjectType, ObjectName;
+
+  action ( features : instance ) startWork result [1] $self;
+  action ( features : instance ) resolve result [1] $self;
+  action ( features : instance ) acceptRisk parameter ZA_S4R_REASON result [1] $self;
+  action ( features : instance ) reopen result [1] $self;
+
+  determination setInitialStatus on modify { create; }
+  validation checkFingerprint on save { create; }
+
+  mapping for zs4r_finding
+  {
+    FindingUuid        = finding_uuid;
+    Fingerprint        = fingerprint;
+    RuleId             = rule_id;
+    Effect             = effect;
+    ObjectType         = object_type;
+    ObjectName         = object_name;
+    LineNumber         = line_number;
+    MessageText        = message_text;
+    Status             = status;
+    Assignee           = assignee;
+    Reason             = reason;
+    CreatedBy          = created_by;
+    CreatedAt          = created_at;
+    LastChangedBy      = last_changed_by;
+    LastChangedAt      = last_changed_at;
+    LocalLastChangedAt = local_last_changed_at;
+  }
+}

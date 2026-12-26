@@ -1,0 +1,6 @@
+{
+  "name": "ECC-like",
+  "about": "Tables as SAP ERP has them, rows in the order of the key.",
+  "folders": ["../../ddic/common", "../../ddic/ecc", "../../fixture/ecc"],
+  "setup": "setup.mjs"
+}

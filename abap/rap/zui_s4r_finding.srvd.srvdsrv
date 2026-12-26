@@ -1,0 +1,4 @@
+@EndUserText.label: 'Worklist of S/4HANA findings'
+define service ZUI_S4R_FINDING {
+  expose ZC_S4R_FINDING as Finding;
+}
