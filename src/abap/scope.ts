@@ -13,8 +13,6 @@ export interface Declaration {
   origin: Origin;
   file: AbapFile;
   statement: StatementNode;
-  /** The structure a component belongs to. */
-  owner?: string;
   procedure: Procedure | undefined;
 }
 
@@ -150,7 +148,7 @@ class Builder {
         if (done === undefined) continue;
         const struct: Shape = { kind: "struct", fields: done.fields, includes: done.includes };
         const shape: Shape =
-          done.occurs === undefined ? struct : { kind: "table", row: struct, category: "standard", key: "default", headerLine: true };
+          done.occurs === undefined ? struct : { kind: "table", row: struct, ownOrder: false, headerLine: true };
         const outer = open.at(-1);
         if (outer !== undefined) outer.fields.set(done.name, shape);
         else declare({ name: done.name, shape, value: undefined, origin: done.type ? "type" : "data", statement: st });
@@ -160,7 +158,7 @@ class Builder {
         const inside = open.at(-1);
         if (inside !== undefined) {
           inside.fields.set(d.name, d.shape);
-          declare({ ...d, origin: "component", owner: open.map((o) => o.name).join("-"), statement: st });
+          declare({ ...d, origin: "component", statement: st });
           // A constant inside a structure is addressed as gc_tcode-change.
           if (d.value !== undefined) {
             const path = [...open.map((o) => o.name), d.name].join("-");
@@ -193,7 +191,7 @@ class Builder {
         const row: Shape = { kind: "ref", name: p.type.toUpperCase() };
         const direction: string = p.direction;
         const shape: Shape =
-          direction === "tables" ? { kind: "table", row, category: "standard", key: "default", headerLine: true } : row;
+          direction === "tables" ? { kind: "table", row, ownOrder: false, headerLine: true } : row;
         const name = p.name.toUpperCase();
         scope.variables.set(name, {
           name, shape, value: undefined, origin: "parameter", file: procedure.file, statement: procedure.statements[0]!, procedure,
@@ -227,7 +225,7 @@ function formParameters(st: StatementNode, file: AbapFile): Declaration[] {
     const structure = /\bSTRUCTURE\s+(\S+)/i.exec(p.concatTokens())?.[1];
     if (structure !== undefined) {
       const row: Shape = { kind: "ref", name: structure.toUpperCase() };
-      out.push(parameter(name, { kind: "table", row, category: "standard", key: "default", headerLine: true }, st, file));
+      out.push(parameter(name, { kind: "table", row, ownOrder: false, headerLine: true }, st, file));
       continue;
     }
     const type = first(p, E.FormParamType);
@@ -263,7 +261,7 @@ function registerInline(p: Procedure, declarations: Declaration[]): void {
         if (!t.inline) continue;
         const single = fields[t.index ?? 0];
         const elementary: Shape = single?.ref === undefined ? { kind: "other" } : { kind: "ref", name: single.ref };
-        if (t.kind === "table") put(t.name, { kind: "table", row, category: "standard", key: "empty", headerLine: false }, st);
+        if (t.kind === "table") put(t.name, { kind: "table", row, ownOrder: false, headerLine: false }, st);
         else if (t.kind === "field" || (fields.length === 1 && single?.name !== "*")) put(t.name, elementary, st);
         else put(t.name, row, st);
       }

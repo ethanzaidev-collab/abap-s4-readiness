@@ -6,19 +6,16 @@
  * is what counts, and it is kept: a variable declared with `TYPE vbak-vbeln`
  * has the reference `VBAK-VBELN`, whether or not VBAK is known.
  */
-export type TableCategory = "standard" | "sorted" | "hashed" | "unknown";
-
 export type Shape =
   | { kind: "ref"; name: string }
   | { kind: "like"; chain: string }
   | { kind: "line-of"; of: Shape }
   | { kind: "char"; length: number }
   | { kind: "struct"; fields: Map<string, Shape>; includes: Shape[] }
-  | { kind: "table"; row: Shape; category: TableCategory; key: TableKey; headerLine: boolean }
+  /** `ownOrder`: a sorted or hashed table, which does not keep the order it was filled in. */
+  | { kind: "table"; row: Shape; ownOrder: boolean; headerLine: boolean }
   | { kind: "object"; className: string }
   | { kind: "other" };
-
-export type TableKey = "default" | "empty" | "unspecified" | string[];
 
 const OTHER: Shape = { kind: "other" };
 const NAME = /^[A-Z_/%$#&*][\w/%$#&*-]*$/;
@@ -55,7 +52,7 @@ export function readType(clause: string, lengthInName?: number): Shape {
   const occurs = w.indexOf("OCCURS");
   if (occurs > 0) {
     const row = readType(clause.split(/\s+/).slice(0, occurs).join(" "));
-    return { kind: "table", row, category: "standard", key: "default", headerLine };
+    return { kind: "table", row, ownOrder: false, headerLine };
   }
 
   const like = w[0] === "LIKE";
@@ -72,10 +69,8 @@ export function readType(clause: string, lengthInName?: number): Shape {
   const tableAt = w.indexOf("TABLE");
   if (tableAt === 1 || tableAt === 2) {
     if (w[tableAt + 1] !== "OF") return OTHER;
-    const category: TableCategory =
-      tableAt === 1 || w[1] === "STANDARD" ? "standard" : w[1] === "SORTED" ? "sorted" : w[1] === "HASHED" ? "hashed" : "unknown";
     const row = w[tableAt + 2] === "REF" ? OTHER : target(w[tableAt + 2]);
-    return { kind: "table", row, category, key: readKey(w.slice(tableAt + 3)), headerLine };
+    return { kind: "table", row, ownOrder: w[1] === "SORTED" || w[1] === "HASHED", headerLine };
   }
 
   const lengthAt = w.indexOf("LENGTH");
@@ -84,17 +79,4 @@ export function readType(clause: string, lengthInName?: number): Shape {
   const dictionaryChar = /^CHAR(\d+)$/.exec(w[1] ?? "");
   if (!like && dictionaryChar !== null) return { kind: "char", length: Number(dictionaryChar[1]) };
   return target(w[1]);
-}
-
-function readKey(w: string[]): TableKey {
-  if (w.includes("EMPTY")) return "empty";
-  if (w.includes("DEFAULT")) return "default";
-  const at = w.indexOf("KEY");
-  if (at < 0) return "unspecified";
-  const fields: string[] = [];
-  for (const x of w.slice(at + 1)) {
-    if (["WITH", "INITIAL", "READ-ONLY", "COMPONENTS"].includes(x)) break;
-    fields.push(x);
-  }
-  return fields;
 }

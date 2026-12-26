@@ -272,6 +272,19 @@ describe("suppressing a finding", () => {
     const typo = await check(`REPORT z.\n${q} "s4r:ignore konv-reed because`);
     expect([typo.findings.length, typo.badSuppressions[0]?.text]).toEqual([1, 'There is no rule "konv-reed".']);
   });
+  test("counts for one part of a chain, for a CDS view, and behind a literal with a quote", async () => {
+    const chain = await check('REPORT z.\nDELETE FROM: konv WHERE knumv = 1, "s4r:ignore konv-write tidy up\n  konv WHERE knumv = 2,\n\n  konv WHERE knumv = 3.');
+    // The comment also covers the line below it.
+    expect([at(chain), chain.suppressed.length]).toEqual([["konv-write@5"], 2]);
+    const cds = await check("// s4r:ignore view-not-redirected old rows only\ndefine view entity ZV as select from mseg { key mblnr }", "zv.ddls.asddls");
+    expect([cds.findings.length, cds.suppressed.length]).toEqual([0, 1]);
+    const quotes = await check(`REPORT z.\nWRITE: '"', 'it''s', |"|, \`"\`. ${q} "s4r:ignore konv-read reads the archive`);
+    expect([quotes.findings.length, quotes.suppressed[0]?.reason]).toEqual([0, "reads the archive"]);
+  });
+  test("does not reach further than one line", async () => {
+    expect((await check(`REPORT z.\n"s4r:ignore konv-read because\n\n${q}`)).findings).toHaveLength(1);
+    expect((await check(`REPORT z.\n${q}\n"s4r:ignore konv-read because`)).findings).toHaveLength(1);
+  });
   test("does not work from inside a literal", async () => {
     expect((await check(`REPORT z.\nWRITE '"s4r:ignore konv-read because'. ${q}`)).findings).toHaveLength(1);
   });
@@ -290,6 +303,13 @@ describe("the engine", () => {
     const b = (await check(`REPORT z.\nDATA lt TYPE TABLE OF konv.\n\n${q.toLowerCase()}`)).findings.map((f) => f.fingerprint);
     expect(b).toEqual(a);
     expect(new Set(a).size).toBe(2);
+  });
+  test("findings are in the order of the text, each of them once", async () => {
+    const twice = await check("REPORT z.\nDEFINE m.\n  DELETE FROM konv WHERE knumv = &1.\n  DELETE FROM konv WHERE knumv = &1.\nEND-OF-DEFINITION.\nm '1'.");
+    expect(at(twice)).toEqual(["konv-write@6"]);
+    const r = await check("REPORT z.\nSELECT kposn FROM konv INTO TABLE lt. DELETE FROM mseg. DELETE FROM konv.\nREAD TABLE lt INTO ls INDEX 1.\nDATA lv_matnr(18).\nDELETE FROM bsis.");
+    expect(at(r)).toEqual(["implicit-order@2", "konv-read@2", "material-document-write@2", "konv-write@2", "material-number-length@4", "fi-index-write@5"]);
+    expect(r.findings.every((f) => "fix" in f !== "noFix" in f || f.effect === "slower")).toBe(true);
   });
   test("two runs give the same result", async () => {
     const files = [{ name: "zb.prog.abap", text: "REPORT zb. DELETE FROM konv." }, { name: "za.prog.abap", text: "REPORT za. DELETE FROM mseg." }];

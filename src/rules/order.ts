@@ -90,9 +90,8 @@ function analyse(p: Procedure): Pending[] {
       if (select === undefined || target === undefined) continue;
       const name = target.name.replace(/^ME->/, "");
       const shape = shapeOf(name, p.scope);
-      const fixedOrder = shape?.kind === "table" && (shape.category === "sorted" || shape.category === "hashed");
       const ordered = directs(select, E.SQLOrderBy).length > 0;
-      if (fixedOrder) continue;
+      if (shape?.kind === "table" && shape.ownOrder) continue;
       if (!target.appending) drop(name);
       if (!ordered) open.set(name, [...(open.get(name) ?? []), { select: st, uses: [] }]);
     } else if (is(st, S.Sort)) {

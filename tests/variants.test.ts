@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { analyse } from "../src/engine.js";
+import { parse } from "../src/load.js";
 import type { Finding } from "../src/model.js";
 import { at, body, check, patched } from "./helpers.js";
 
@@ -178,6 +180,34 @@ describe("a longer way round", () => {
     const source = (local: string): string => `CLASS zcl_a DEFINITION PUBLIC.\n PUBLIC SECTION.\n  CONSTANTS: BEGIN OF gc, create TYPE sy-tcode VALUE 'XD01', END OF gc.\n  CONSTANTS c TYPE sy-tcode VALUE 'XD02'.\n  METHODS m.\nENDCLASS.\nCLASS zcl_a IMPLEMENTATION.\n METHOD m.\n${local}  CALL TRANSACTION gc-create.\n  CALL TRANSACTION c.\n ENDMETHOD.\nENDCLASS.`;
     expect((await check(source(""), "zcl_a.clas.abap")).findings.map((f) => f.subjects[0])).toEqual(["XD01", "XD02"]);
     expect((await check(source("  DATA c TYPE sy-tcode VALUE 'XD02'.\n"), "zcl_a.clas.abap")).findings.map((f) => f.subjects[0])).toEqual(["XD01"]);
+  });
+  test("a function module takes the types of its parameters from the XML of the group", async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>\n<abapGit version="v1.0.0" serializer="LCL_OBJECT_FUGR" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><AREAT>x</AREAT><INCLUDES><SOBJ_NAME>LZFGTOP</SOBJ_NAME><SOBJ_NAME>SAPLZFG</SOBJ_NAME></INCLUDES><FUNCTIONS><item><FUNCNAME>Z_STATUS</FUNCNAME>
+      <IMPORT><RSIMP><PARAMETER>IV</PARAMETER><TYP>VBELN_VL</TYP></RSIMP></IMPORT><TABLES><RSTBL><PARAMETER>T_BILL</PARAMETER><DBSTRUCT>VBRK</DBSTRUCT></RSTBL></TABLES></item></FUNCTIONS></asx:values></asx:abap></abapGit>`;
+    const run = async (code: string): Promise<(string | undefined)[]> => {
+      const r = analyse(await parse([
+        { name: "zfg.fugr.xml", text: xml },
+        { name: "zfg.fugr.lzfgtop.abap", text: "FUNCTION-POOL zfg." },
+        { name: "zfg.fugr.saplzfg.abap", text: "INCLUDE lzfgtop.\nINCLUDE lzfguxx." },
+        { name: "zfg.fugr.z_status.abap", text: `FUNCTION z_status.\n${code}\nENDFUNCTION.` },
+      ]));
+      return r.findings.map((f) => f.fix?.title ?? f.noFix);
+    };
+    expect((await run("SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = iv."))[0]).toContain("LIKP");
+    expect((await run("SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = t_bill-vbeln."))[0]).toContain("VBRK");
+    expect((await run("SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = other."))[0]).toContain("does not say whether");
+    expect((await run("DATA iv TYPE vbeln_vf. SELECT SINGLE gbstk FROM vbuk INTO lv WHERE vbeln = iv."))[0]).toContain("VBRK");
+    // A table without a type of its own, as DDIC knows it, still hides the database table of that name.
+    expect(await run("MODIFY t_bill FROM ls. DATA konv TYPE TABLE OF zown WITH HEADER LINE. MODIFY konv FROM ls.")).toEqual([]);
+  });
+  test("what an interface declares is not global, and what a class declares does not reach the next one", async () => {
+    const at = async (first: string): Promise<number> =>
+      (await check(`REPORT z.\n${first}\nCLASS lcl_b DEFINITION.\n PUBLIC SECTION.\n  METHODS m.\nENDCLASS.\nCLASS lcl_b IMPLEMENTATION.\n METHOD m.\n  CALL TRANSACTION c.\n ENDMETHOD.\nENDCLASS.\nCALL TRANSACTION c.`)).findings.length;
+    const c = "CONSTANTS c TYPE sy-tcode VALUE 'XD01'.";
+    expect(await at(c)).toBe(2);
+    expect(await at(`INTERFACE lif. ${c} ENDINTERFACE.`)).toBe(0);
+    expect(await at(`CLASS lcl_a DEFINITION. PUBLIC SECTION. ${c} ENDCLASS.`)).toBe(0);
+    expect(await at(`FORM f. ${c} ENDFORM.`)).toBe(0);
   });
   test("the locals of one procedure are not those of the next", async () => {
     const code = "FORM a. DATA konv TYPE TABLE OF zown WITH HEADER LINE. MODIFY konv. ENDFORM. FORM b. MODIFY konv FROM ls. ENDFORM. MODIFY konv FROM ls.";
