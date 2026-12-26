@@ -5,16 +5,26 @@
   "description": "Checks custom ABAP code exported with abapGit for what breaks or changes when moving to SAP S/4HANA, and proposes tested patches for the mechanical cases.",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22.12" },
-  "bin": { "s4r": "dist/cli.js" },
-  "files": ["dist", "README.md", "LICENSE"],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "s4r": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "lint:abap": "node scripts/lint-abap.mjs",
     "fetch:openabap": "node scripts/fetch-open-abap-core.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "tsc -p tsconfig.evals.json && node .cache/evals/evals/run.js",
+    "pretest": "npm run --silent fetch:openabap"
   },
   "dependencies": {
     "@abaplint/core": "2.120.154",

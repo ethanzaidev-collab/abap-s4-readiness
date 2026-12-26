@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "outDir": ".cache/evals", "sourceMap": false },
+  "include": ["evals", "src"]
+}
